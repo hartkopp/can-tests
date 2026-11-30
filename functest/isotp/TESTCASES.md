@@ -1209,7 +1209,7 @@ Parameterized test cases with the same behaviour are grouped.
 
 **echo timeout SF (WAIT_TX_DONE)**
 
-- **Behaviour:** vcan with echo=1 and netem loss 100%: when the local echo of a SF does not arrive, the transfer is aborted after 2 s + frame_txtime and send() with CAN_ISOTP_WAIT_TX_DONE returns ECOMM; the socket error is cleared and the socket is idle again.
+- **Behaviour:** vcan with echo=1 and netem loss 100%: when the local echo of a SF does not arrive, the transfer is aborted after 1 s + frame_txtime and send() with CAN_ISOTP_WAIT_TX_DONE returns ECOMM; the socket error is cleared and the socket is idle again.
 - **Code:** protocoltx.c:isotp_sendmsg() echotimer, hrtimer.c:isotp_echo_timer_handler(), isotp_tx_timeout()
 - **Flags:** slow timing
 
@@ -1217,7 +1217,7 @@ Parameterized test cases with the same behaviour are grouped.
 
 **echo timeout SF (asynchronous)**
 
-- **Behaviour:** vcan with echo=1 and netem loss 100%: without CAN_ISOTP_WAIT_TX_DONE send() returns immediately; while waiting for the echo the socket is not writable and further send() calls fail with EAGAIN (MSG_DONTWAIT). After 2 s + frame_txtime the socket error ECOMM is reported and the socket is idle again.
+- **Behaviour:** vcan with echo=1 and netem loss 100%: without CAN_ISOTP_WAIT_TX_DONE send() returns immediately; while waiting for the echo the socket is not writable and further send() calls fail with EAGAIN (MSG_DONTWAIT). After 1 s + frame_txtime the socket error ECOMM is reported and the socket is idle again.
 - **Code:** protocoltx.c:isotp_sendmsg() echotimer, hrtimer.c:isotp_echo_timer_handler()
 - **Flags:** slow timing
 
@@ -1225,7 +1225,7 @@ Parameterized test cases with the same behaviour are grouped.
 
 **echo timeout CF broadcast FF**
 
-- **Behaviour:** vcan with echo=1 and netem loss 100%: in CF broadcast mode the echo of the FF is monitored; without echo the transfer is aborted after 2 s + frame_txtime with ECOMM.
+- **Behaviour:** vcan with echo=1 and netem loss 100%: in CF broadcast mode the echo of the FF is monitored; without echo the transfer is aborted after 1 s + frame_txtime with ECOMM.
 - **Code:** protocoltx.c:isotp_sendmsg() CF broadcast cfecho, hrtimer.c:isotp_echo_timer_handler()
 - **Flags:** slow timing
 
@@ -1235,14 +1235,14 @@ Parameterized test cases with the same behaviour are grouped.
 
 - **Behaviour:** vcan with echo=1 and netem loss 100%: when the local echo of a FF (with FC) does not arrive, the transfer is aborted with ECOMM.
 - **Code:** protocoltx.c:isotp_sendmsg() txtimer for ISOTP_WAIT_FIRST_FC
-- **ISO 15765-2:** NOTE: the timeout value (N_Bs 1 s + frame_txtime or echo timeout 2 s + frame_txtime) is not checked.
+- **ISO 15765-2:** NOTE: the timeout value (N_Bs 1 s + frame_txtime) is not checked.
 - **Flags:** slow timing
 
 ### TIM-ECHO-005
 
 **late echo after echo timeout**
 
-- **Behaviour:** vcan with echo=1 and netem delay 3000ms: a SF whose echo arrives after 3 s is aborted after 2 s + frame_txtime with ECOMM. The late echo arriving during the next SF transfer does not complete that transfer (echo identified by the skb uid), which is aborted with ECOMM as well.
+- **Behaviour:** vcan with echo=1 and netem delay 1500ms: a SF whose echo arrives after 1.5 s is aborted after 1 s + frame_txtime with ECOMM. The late echo arriving during the next SF transfer does not complete that transfer (echo identified by the skb uid), which is aborted with ECOMM as well.
 - **Code:** protocoltx.c:isotp_rcv_echo() cfecho / can_skb_uid check
 - **Flags:** slow timing
 

@@ -79,7 +79,7 @@ frame has passed the qdisc, and a netem qdisc can drop or delay it:
 | Interface | qdisc | Usage |
 |---|---|---|
 | vcaniso6 | netem loss 100% | echo never arrives (like a missing ACK) |
-| vcaniso7 | netem delay 3000ms | echo arrives after the 2 s echo timeout |
+| vcaniso7 | netem delay 1500ms | echo arrives after the 1 s echo timeout |
 | vcaniso8 | netem delay 100ms | slow transmission confirmation (see FINDING below) |
 | vcaniso9 | tbf rate 2kbit | slow bus: 64 ms per CAN CC frame |
 

@@ -314,7 +314,7 @@ static void tim_echo(struct ft_ctx *ctx, const void *param)
 	struct ft_isotp_cfg c;
 	struct pollfd pfd;
 	static uint8_t data[100];
-	int64_t t0, t_err = 0, expect = 2000 * MS + TXT_DEF;
+	int64_t t0, t_err = 0, expect = 1000 * MS + TXT_DEF;
 	unsigned int len = 5;
 	ssize_t n;
 	int s;
@@ -385,7 +385,7 @@ out:
 	close(s);
 }
 
-/* late echo (vcan echo=1 + netem delay 3000ms): the echo of the timed out
+/* late echo (vcan echo=1 + netem delay 1500ms): the echo of the timed out
  * SF arrives during the next transfer and must not complete it
  */
 static void tim_echo_late(struct ft_ctx *ctx, const void *param)
@@ -405,26 +405,26 @@ static void tim_echo_late(struct ft_ctx *ctx, const void *param)
 	s = ft_isotp_open(ctx, &c);
 	FT_BAIL(ctx);
 
-	/* 1st SF: echo after 3 s => ECOMM after 2 s */
+	/* 1st SF: echo after 1.5 s => ECOMM after 1 s */
 	ft_pattern(data, 5, 1);
 	t0 = ft_now_ns();
 	n = ft_dut_send(ctx, s, data, 5, 0);
 	t1 = ft_now_ns();
 	FT_CHECK(ctx, n == -ECOMM, "1st send() %zd %s", n,
 		 n < 0 ? ft_errname(n) : "");
-	check_timeout(ctx, t0, t1, 2000 * MS + TXT_DEF);
+	check_timeout(ctx, t0, t1, 1000 * MS + TXT_DEF);
 
-	/* 2nd SF: the late echo of the 1st SF arrives after 1 s, the own
-	 * echo after 3 s => ECOMM after 2 s (not completed by the 1st echo)
+	/* 2nd SF: the late echo of the 1st SF arrives after 0.5 s, the own
+	 * echo after 1.5 s => ECOMM after 1 s (not completed by the 1st echo)
 	 */
 	n = ft_dut_send(ctx, s, data, 4, 0);
 	FT_CHECK(ctx, n == -ECOMM,
 		 "2nd send() %zd %s (completed by the late echo of the 1st SF?)",
 		 n, n < 0 ? ft_errname(n) : "");
-	check_timeout(ctx, t1, ft_now_ns(), 2000 * MS + TXT_DEF);
+	check_timeout(ctx, t1, ft_now_ns(), 1000 * MS + TXT_DEF);
 
-	/* the late echo of the 2nd SF (after 1 s) changes nothing */
-	ft_sleep_ms(1200);
+	/* the late echo of the 2nd SF (after 0.5 s) changes nothing */
+	ft_sleep_ms(700);
 	ft_dut_expect_noerr(ctx, s);
 
 	close(s);
@@ -651,21 +651,21 @@ static const struct ft_test tests[] = {
 	  "vcan with echo=1 and netem loss 100%: " rq, rf, is)
 
 	ECHO("001", "echo timeout SF (WAIT_TX_DONE)", "wtd", 0,
-	     "when the local echo of a SF does not arrive, the transfer is aborted after 2 s + frame_txtime and send() with CAN_ISOTP_WAIT_TX_DONE returns ECOMM; the socket error is cleared and the socket is idle again.",
+	     "when the local echo of a SF does not arrive, the transfer is aborted after 1 s + frame_txtime and send() with CAN_ISOTP_WAIT_TX_DONE returns ECOMM; the socket error is cleared and the socket is idle again.",
 	     "protocoltx.c:isotp_sendmsg() echotimer, hrtimer.c:isotp_echo_timer_handler(), isotp_tx_timeout()", NULL),
 	ECHO("002", "echo timeout SF (asynchronous)", "async", 0,
-	     "without CAN_ISOTP_WAIT_TX_DONE send() returns immediately; while waiting for the echo the socket is not writable and further send() calls fail with EAGAIN (MSG_DONTWAIT). After 2 s + frame_txtime the socket error ECOMM is reported and the socket is idle again.",
+	     "without CAN_ISOTP_WAIT_TX_DONE send() returns immediately; while waiting for the echo the socket is not writable and further send() calls fail with EAGAIN (MSG_DONTWAIT). After 1 s + frame_txtime the socket error ECOMM is reported and the socket is idle again.",
 	     "protocoltx.c:isotp_sendmsg() echotimer, hrtimer.c:isotp_echo_timer_handler()", NULL),
 	ECHO("003", "echo timeout CF broadcast FF", "cfbc", 0,
-	     "in CF broadcast mode the echo of the FF is monitored; without echo the transfer is aborted after 2 s + frame_txtime with ECOMM.",
+	     "in CF broadcast mode the echo of the FF is monitored; without echo the transfer is aborted after 1 s + frame_txtime with ECOMM.",
 	     "protocoltx.c:isotp_sendmsg() CF broadcast cfecho, hrtimer.c:isotp_echo_timer_handler()", NULL),
 	ECHO("004", "FF without echo", "ff", 0,
 	     "when the local echo of a FF (with FC) does not arrive, the transfer is aborted with ECOMM.",
 	     "protocoltx.c:isotp_sendmsg() txtimer for ISOTP_WAIT_FIRST_FC",
-	     "NOTE: the timeout value (N_Bs 1 s + frame_txtime or echo timeout 2 s + frame_txtime) is not checked."),
+	     "NOTE: the timeout value (N_Bs 1 s + frame_txtime) is not checked."),
 	T("TIM-ECHO-005", "late echo after echo timeout", FT_SLOW | FT_TIMING,
 	  tim_echo_late, NULL,
-	  "vcan with echo=1 and netem delay 3000ms: a SF whose echo arrives after 3 s is aborted after 2 s + frame_txtime with ECOMM. The late echo arriving during the next SF transfer does not complete that transfer (echo identified by the skb uid), which is aborted with ECOMM as well.",
+	  "vcan with echo=1 and netem delay 1500ms: a SF whose echo arrives after 1.5 s is aborted after 1 s + frame_txtime with ECOMM. The late echo arriving during the next SF transfer does not complete that transfer (echo identified by the skb uid), which is aborted with ECOMM as well.",
 	  "protocoltx.c:isotp_rcv_echo() cfecho / can_skb_uid check", NULL),
 	T("TIM-ECHO-006", "netem delayed echo (STmin 10 ms)", FT_TIMING,
 	  tim_echo_slow,

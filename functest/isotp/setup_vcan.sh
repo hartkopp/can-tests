@@ -32,7 +32,7 @@
 # vcan echo=1 interfaces (the local echo passes the qdisc):
 #
 #   vcaniso6  MTU 16    netem loss 100%   => echo never arrives
-#   vcaniso7  MTU 16    netem delay 3000ms => echo after the 2 s timeout
+#   vcaniso7  MTU 16    netem delay 1500ms => echo after the 1 s timeout
 #   vcaniso8  MTU 16    netem delay 100ms  => slow tx confirmation
 #   vcaniso9  MTU 16    tbf rate 2kbit     => slow bus (64 ms per CC frame)
 #
@@ -43,7 +43,7 @@
 
 IFACES="vcaniso0:16:up vcaniso1:72:up vcaniso2:2060:up vcaniso3:524:up vcaniso4:268:up vcaniso5:16:down"
 
-ECHO_IFACES="vcaniso6:16:up:netem_loss_100% vcaniso7:16:up:netem_delay_3000ms vcaniso8:16:up:netem_delay_100ms vcaniso9:16:up:tbf_rate_2kbit_burst_20b_limit_1000"
+ECHO_IFACES="vcaniso6:16:up:netem_loss_100% vcaniso7:16:up:netem_delay_1500ms vcaniso8:16:up:netem_delay_100ms vcaniso9:16:up:tbf_rate_2kbit_burst_20b_limit_1000"
 
 RMEM=0
 ECHO=0
