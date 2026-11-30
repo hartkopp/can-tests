@@ -96,7 +96,7 @@ enum ft_if {
 	FT_IF_XL256,	/* vcaniso4 MTU 268 */
 	FT_IF_DOWN,	/* vcaniso5 MTU 16, interface down */
 	FT_IF_ELOSS,	/* vcaniso6 vcan echo=1 + netem loss 100% */
-	FT_IF_EDELAY,	/* vcaniso7 vcan echo=1 + netem delay 3000ms */
+	FT_IF_EDELAY,	/* vcaniso7 vcan echo=1 + netem delay 1500ms */
 	FT_IF_ESLOW,	/* vcaniso8 vcan echo=1 + netem delay 100ms */
 	FT_IF_ERATE,	/* vcaniso9 vcan echo=1 + tbf rate 2kbit */
 	FT_IF_MAX
