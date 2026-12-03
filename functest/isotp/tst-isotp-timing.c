@@ -542,6 +542,219 @@ out:
 }
 
 /* ------------------------------------------------------------------------
+ * N_As/N_Ar boundaries (vcan echo=1 + tbf rate 2kbit)
+ *
+ * tbf keeps the socket reference of the skbs (no skb_orphan_partial()),
+ * so the local echo of all frames is recognized. Filler frames queued by
+ * the peer in front of a frame of the DUT delay its transmission and its
+ * local echo by about ERATE_FILL * 64 ms (CAN CC frame time at 2 kbit/s).
+ * ------------------------------------------------------------------------
+ */
+
+#define ERATE_FILL 14		/* filler frames => ~900 ms delay */
+#define ERATE_FILL_ID 0x700	/* not used by the DUT */
+#define ERATE_MIN_DELAY (800 * MS)
+
+static bool erate_fill(struct ft_ctx *ctx, struct ft_peer *p)
+{
+	struct ft_frame f;
+	int i, err;
+
+	memset(&f, 0, sizeof(f));
+	f.type = FT_CC;
+	f.id = ERATE_FILL_ID;
+	f.len = CAN_MAX_DLEN;
+
+	for (i = 0; i < ERATE_FILL; i++) {
+		err = ft_peer_send(ctx, p, &f);
+		if (err) {
+			ft_fail(ctx, "filler frame %d: %s", i, ft_errname(err));
+			return false;
+		}
+	}
+	return true;
+}
+
+/* SF whose local echo arrives shortly before the N_As timeout */
+static void tim_nas_sf(struct ft_ctx *ctx, const void *param)
+{
+	struct ft_isotp_cfg c;
+	struct ft_peer p;
+	static uint8_t data[8];
+	int64_t t0, d;
+	ssize_t n;
+	int s;
+
+	if (!ft_need_echo_if(ctx, FT_IF_ERATE))
+		return;
+
+	ft_cfg_init(&c);
+	c.iface = FT_IF_ERATE;
+	c.opts.flags |= CAN_ISOTP_WAIT_TX_DONE;
+	s = ft_isotp_open(ctx, &c);
+	FT_BAIL(ctx);
+	if (ft_peer_open(ctx, &p, c.iface)) {
+		close(s);
+		return;
+	}
+
+	if (!erate_fill(ctx, &p))
+		goto out;
+
+	ft_pattern(data, 5, 1);
+	t0 = ft_now_ns();
+	n = ft_dut_send(ctx, s, data, 5, 0);
+	d = ft_now_ns() - t0;
+	ft_log(ctx, "SF send() returned after %lld us", (long long)d / 1000);
+	FT_CHECK(ctx, n == 5, "send() %zd %s (N_As timeout before the echo?)",
+		 n, n < 0 ? ft_errname(n) : "");
+	FT_CHECK(ctx, d >= ERATE_MIN_DELAY && d < 1000 * MS,
+		 "echo after %lld us, expected %lld .. 1000000 us",
+		 (long long)d / 1000, (long long)ERATE_MIN_DELAY / 1000);
+	ft_dut_expect_noerr(ctx, s);
+out:
+	ft_peer_close(&p);
+	close(s);
+}
+
+/* FF whose local echo arrives shortly before the N_As timeout:
+ * "nofc": no FC => ECOMM 1 s (N_Bs) after the local echo of the FF
+ * "fc":   FC shortly before the end of N_Bs => transfer completes
+ */
+static void tim_nbs_rate(struct ft_ctx *ctx, const void *param)
+{
+	const char *what = param;
+	static uint8_t data[100];
+	struct ft_isotp_cfg c;
+	struct ft_peer p;
+	struct ft_enc pe;
+	struct ft_frame hrx, fc, f;
+	struct ft_async a = { 0 };
+	unsigned int len = 6 + 7; /* FF + 1 CF */
+	int64_t t0, t_err, wait;
+	int s;
+
+	if (!ft_need_echo_if(ctx, FT_IF_ERATE))
+		return;
+
+	ft_cfg_init(&c);
+	c.iface = FT_IF_ERATE;
+	s = ft_isotp_open(ctx, &c);
+	FT_BAIL(ctx);
+	if (ft_peer_open(ctx, &p, c.iface)) {
+		close(s);
+		return;
+	}
+
+	ft_enc_peer(&c, &pe);
+	ft_hdr_dut_rx(&c, &hrx);
+
+	if (!erate_fill(ctx, &p))
+		goto out;
+
+	ft_pattern(data, sizeof(data), 2);
+	t0 = ft_now_ns();
+	ft_async_send(&a, s, data, len, 0);
+	if (!ft_peer_next(ctx, &p, &f, 1500)) {
+		ft_fail(ctx, "no FF");
+		goto out;
+	}
+	ft_log(ctx, "FF sent after %lld us", (long long)(f.ts - t0) / 1000);
+	FT_CHECK(ctx, f.ts - t0 >= ERATE_MIN_DELAY && f.ts - t0 < 1000 * MS,
+		 "FF sent after %lld us, expected %lld .. 1000000 us",
+		 (long long)(f.ts - t0) / 1000,
+		 (long long)ERATE_MIN_DELAY / 1000);
+
+	if (!strcmp(what, "nofc")) {
+		if (ft_dut_expect_err(ctx, s, ECOMM, 3000, &t_err)) {
+			ft_log(ctx, "ECOMM after %lld us from send()",
+			       (long long)(t_err - t0) / 1000);
+			check_timeout(ctx, f.ts, t_err, 1000 * MS);
+		}
+		goto out;
+	}
+
+	/* FC 900 ms after the FF (the tbf bucket is full again) */
+	wait = f.ts + 900 * MS - ft_now_ns();
+	if (wait > 0)
+		ft_sleep_us(wait / 1000);
+	ft_enc_fc(&pe, &hrx, FT_FS_CTS, 0, 0, &fc);
+	ft_peer_tx(ctx, &p, &fc);
+	ft_log(ctx, "FC sent %lld us after the FF, %lld us after send()",
+	       (long long)(ft_now_ns() - f.ts) / 1000,
+	       (long long)(ft_now_ns() - t0) / 1000);
+
+	if (!ft_peer_next(ctx, &p, &f, 1000))
+		ft_fail(ctx, "no CF (FC after %lld us not accepted?)",
+			(long long)(ft_now_ns() - t0) / 1000);
+	else
+		FT_CHECK(ctx, f.data[0] == 0x21, "CF N_PCI %02X", f.data[0]);
+
+	if (ft_async_join(ctx, &a, 3000))
+		FT_CHECK(ctx, a.ret == (ssize_t)len, "send() %zd %s", a.ret,
+			 a.ret < 0 ? ft_errname(a.ret) : "");
+	ft_dut_expect_noerr(ctx, s);
+out:
+	if (a.started)
+		ft_async_join(ctx, &a, 4000);
+	ft_peer_close(&p);
+	close(s);
+}
+
+/* FC whose local echo arrives shortly before the N_Ar timeout: without CF
+ * the reception is aborted 1 s (N_Cr) after the local echo of the FC
+ */
+static void tim_ncr_rate(struct ft_ctx *ctx, const void *param)
+{
+	static uint8_t pdu[100];
+	struct ft_isotp_cfg c;
+	struct ft_peer p;
+	struct ft_enc pe;
+	struct ft_frame hrx, f;
+	struct ft_frame *fr = NULL;
+	int64_t t_err;
+	int s, n;
+
+	if (!ft_need_echo_if(ctx, FT_IF_ERATE))
+		return;
+
+	ft_cfg_init(&c);
+	c.iface = FT_IF_ERATE;
+	s = ft_isotp_open(ctx, &c);
+	FT_BAIL(ctx);
+	if (ft_peer_open(ctx, &p, c.iface)) {
+		close(s);
+		return;
+	}
+
+	ft_enc_peer(&c, &pe);
+	ft_hdr_dut_rx(&c, &hrx);
+
+	ft_pattern(pdu, sizeof(pdu), 0);
+	n = ft_enc_pdu(&pe, &hrx, pdu, 60, &fr);
+	if (n < 2)
+		goto out;
+
+	/* FF (passes the full tbf bucket) + fillers in front of the FC */
+	ft_peer_tx(ctx, &p, &fr[0]);
+	if (!erate_fill(ctx, &p))
+		goto out;
+
+	if (!ft_peer_next(ctx, &p, &f, 1500)) {
+		ft_fail(ctx, "no FC");
+		goto out;
+	}
+	FT_CHECK(ctx, (f.data[0] & 0xF0) == 0x30, "FC N_PCI %02X", f.data[0]);
+
+	if (ft_dut_expect_err(ctx, s, ETIMEDOUT, 3000, &t_err))
+		check_timeout(ctx, f.ts, t_err, 1000 * MS);
+out:
+	free(fr);
+	ft_peer_close(&p);
+	close(s);
+}
+
+/* ------------------------------------------------------------------------
  * test table
  * ------------------------------------------------------------------------
  */
@@ -628,6 +841,14 @@ static const struct ft_test tests[] = {
 	  &((const struct to_param){ "ffslow", 0, 1000 * MS }),
 	  "vcan with echo=1 and netem delay 100ms: the FC timeout (N_Bs) is started with the delayed local echo of the FF and expires 1 s after the FF has been sent (ECOMM).",
 	  "protocoltx.c:isotp_sendmsg() echotimer, protocoltx.c:isotp_rcv_echo() hrtimer_start(txtimer)", NULL),
+	T("TIM-NBS-006", "N_Bs after FF echo near N_As (no FC)",
+	  FT_SLOW | FT_TIMING, tim_nbs_rate, "nofc",
+	  "vcan with echo=1 and tbf rate 2kbit: filler frames delay the FF and its local echo by about 900 ms (shortly before the N_As timeout). Without FC the transfer is aborted with ECOMM 1 s (N_Bs) after the local echo of the FF, i.e. about 1.9 s after send().",
+	  "protocoltx.c:isotp_sendmsg() echotimer, protocoltx.c:isotp_rcv_echo() hrtimer_start(txtimer)", NULL),
+	T("TIM-NBS-007", "FC near N_Bs after FF echo near N_As",
+	  FT_SLOW | FT_TIMING, tim_nbs_rate, "fc",
+	  "vcan with echo=1 and tbf rate 2kbit: filler frames delay the FF and its local echo by about 900 ms. A FC that arrives 900 ms after the FF (about 1.8 s after send()) is accepted and the transfer completes.",
+	  "protocoltx.c:isotp_rcv_echo() hrtimer_start(txtimer), protocolrx.c:isotp_rcv_fc()", NULL),
 	T("TIM-NCR-001", "N_Cr after FC", FT_SLOW | FT_TIMING, tim_ncr,
 	  &((const struct to_param){ "ff", 0, 1000 * MS }),
 	  "The CF timeout after a sent FC is 1 s from the local echo of the FC (ETIMEDOUT).",
@@ -652,6 +873,10 @@ static const struct ft_test tests[] = {
 	  &((const struct to_param){ "listen", 100 * MS, 1000 * MS }),
 	  "In listen mode the CF timeout after the FF is 1 s without frame_txtime (ETIMEDOUT).",
 	  "protocolrx.c:isotp_rcv_ff() hrtimer_start(rxtimer)", NULL),
+	T("TIM-NCR-006", "N_Cr after FC echo near N_Ar",
+	  FT_SLOW | FT_TIMING, tim_ncr_rate, NULL,
+	  "vcan with echo=1 and tbf rate 2kbit: filler frames delay the FC of the DUT and its local echo by about 900 ms (shortly before the N_Ar timeout). Without CF the reception is aborted with ETIMEDOUT 1 s (N_Cr) after the local echo of the FC.",
+	  "protocoltx.c:isotp_send_fc() fcecho, protocoltx.c:isotp_rcv_echo(), hrtimer.c:isotp_rx_timer_handler()", NULL),
 
 #define ECHO(i, t, w, fi, rq, rf, is)					\
 	T("TIM-ECHO-" i, t, FT_SLOW | FT_TIMING, tim_echo,		\
@@ -701,6 +926,10 @@ static const struct ft_test tests[] = {
 	  &((const struct slow_param){ FT_IF_ERATE, 0, CAN_ISOTP_CF_BROADCAST, 64 * MS }),
 	  "vcan with echo=1 and tbf rate 2kbit (64 ms per CAN CC frame): in CF broadcast mode the CFs are paced by the transmission confirmation (gap between the CFs = frame time).",
 	  "protocoltx.c:isotp_rcv_echo()", NULL),
+	T("TIM-ECHO-011", "SF echo near N_As", FT_SLOW | FT_TIMING,
+	  tim_nas_sf, NULL,
+	  "vcan with echo=1 and tbf rate 2kbit: filler frames delay the SF and its local echo by about 900 ms. The echo arrives before the N_As timeout of 1 s and send() with CAN_ISOTP_WAIT_TX_DONE succeeds.",
+	  "protocoltx.c:isotp_sendmsg() echotimer, protocoltx.c:isotp_rcv_echo()", NULL),
 };
 
 int main(int argc, char **argv)

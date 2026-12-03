@@ -1187,6 +1187,22 @@ Parameterized test cases with the same behaviour are grouped.
 - **Code:** protocoltx.c:isotp_sendmsg() echotimer, protocoltx.c:isotp_rcv_echo() hrtimer_start(txtimer)
 - **Flags:** slow timing
 
+### TIM-NBS-006
+
+**N_Bs after FF echo near N_As (no FC)**
+
+- **Behaviour:** vcan with echo=1 and tbf rate 2kbit: filler frames delay the FF and its local echo by about 900 ms (shortly before the N_As timeout). Without FC the transfer is aborted with ECOMM 1 s (N_Bs) after the local echo of the FF, i.e. about 1.9 s after send().
+- **Code:** protocoltx.c:isotp_sendmsg() echotimer, protocoltx.c:isotp_rcv_echo() hrtimer_start(txtimer)
+- **Flags:** slow timing
+
+### TIM-NBS-007
+
+**FC near N_Bs after FF echo near N_As**
+
+- **Behaviour:** vcan with echo=1 and tbf rate 2kbit: filler frames delay the FF and its local echo by about 900 ms. A FC that arrives 900 ms after the FF (about 1.8 s after send()) is accepted and the transfer completes.
+- **Code:** protocoltx.c:isotp_rcv_echo() hrtimer_start(txtimer), protocolrx.c:isotp_rcv_fc()
+- **Flags:** slow timing
+
 ### TIM-NCR-001
 
 **N_Cr after FC**
@@ -1225,6 +1241,14 @@ Parameterized test cases with the same behaviour are grouped.
 
 - **Behaviour:** In listen mode the CF timeout after the FF is 1 s without frame_txtime (ETIMEDOUT).
 - **Code:** protocolrx.c:isotp_rcv_ff() hrtimer_start(rxtimer)
+- **Flags:** slow timing
+
+### TIM-NCR-006
+
+**N_Cr after FC echo near N_Ar**
+
+- **Behaviour:** vcan with echo=1 and tbf rate 2kbit: filler frames delay the FC of the DUT and its local echo by about 900 ms (shortly before the N_Ar timeout). Without CF the reception is aborted with ETIMEDOUT 1 s (N_Cr) after the local echo of the FC.
+- **Code:** protocoltx.c:isotp_send_fc() fcecho, protocoltx.c:isotp_rcv_echo(), hrtimer.c:isotp_rx_timer_handler()
 - **Flags:** slow timing
 
 ### TIM-ECHO-001
@@ -1308,4 +1332,12 @@ Parameterized test cases with the same behaviour are grouped.
 - **Behaviour:** vcan with echo=1 and tbf rate 2kbit (64 ms per CAN CC frame): in CF broadcast mode the CFs are paced by the transmission confirmation (gap between the CFs = frame time).
 - **Code:** protocoltx.c:isotp_rcv_echo()
 - **Flags:** timing
+
+### TIM-ECHO-011
+
+**SF echo near N_As**
+
+- **Behaviour:** vcan with echo=1 and tbf rate 2kbit: filler frames delay the SF and its local echo by about 900 ms. The echo arrives before the N_As timeout of 1 s and send() with CAN_ISOTP_WAIT_TX_DONE succeeds.
+- **Code:** protocoltx.c:isotp_sendmsg() echotimer, protocoltx.c:isotp_rcv_echo()
+- **Flags:** slow timing
 
