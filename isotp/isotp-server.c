@@ -38,7 +38,7 @@ static void fill_tt_server(struct isotp_testcase *tt,
 	tt->addr.can_addr.tp.rx_id = 0x111; /* @@@ */
 
 	if (tcd->blocksize)
-		tt->fcopts.bs = tcd->blocksize & 0xF;
+		tt->fcopts.bs = tcd->blocksize;
 
 	/* rx padding value without padding checks (no effect) */
 	if (tcd->check_opt)
@@ -123,6 +123,7 @@ int main(int argc, char **argv)
 	unsigned int tx_dl = 0;
 	int nbytes = 0;
 	__u8 no_fc = 0;
+	int fct = -1;
 	int t;
 	int d;
 
@@ -170,9 +171,19 @@ int main(int argc, char **argv)
 			fprintf(stderr, "read: incomplete CAN frame\n");
 			return 1;
 		}
-		if (cf.len != 5) {
+		/* CAN_DL 6: FC test case in data[5] */
+		if (cf.len != 5 && cf.len != 6) {
 			fprintf(stderr, "read: wrong CAN length\n");
 			return 1;
+		}
+
+		fct = -1;
+		if (cf.len == 6) {
+			fct = cf.data[5];
+			if (fct >= MAXFCTC || cf.data[0] != FC_TESTCASE) {
+				fprintf(stderr, "read: wrong FC test case %d\n", fct);
+				return 1;
+			}
 		}
 
 		t = cf.data[0];
@@ -206,7 +217,16 @@ int main(int argc, char **argv)
 		if (no_fc == NO_FC_MF)
 			tt.opts.flags |= CAN_ISOTP_MF_BROADCAST;
 
-		printf("Testcase %02d Lencase %02d (", t, d);
+		if (fct >= 0 && fctc[fct].force_tx_stmin)
+			tt.opts.flags |= CAN_ISOTP_FORCE_TXSTMIN;
+
+		if (fct >= 0) {
+			printf("FC testcase %02d Lencase %02d (", fct, d);
+			if (fctc[fct].force_tx_stmin)
+				printf("FORCE_TXSTMIN %u ns ", fctc[fct].force_tx_stmin);
+		} else {
+			printf("Testcase %02d Lencase %02d (", t, d);
+		}
 
 		s = socket(PF_CAN, SOCK_DGRAM, CAN_ISOTP);
 		if (s < 0) {
@@ -218,6 +238,16 @@ int main(int argc, char **argv)
 			       &tt.opts, sizeof(struct can_isotp_options)) < 0) {
 			perror("sockopt opts");
 			exit(1);
+		}
+
+		if (fct >= 0 && fctc[fct].force_tx_stmin) {
+			__u32 force_tx_stmin = fctc[fct].force_tx_stmin;
+
+			if (setsockopt(s, SOL_CAN_ISOTP, CAN_ISOTP_TX_STMIN,
+				       &force_tx_stmin, sizeof(force_tx_stmin)) < 0) {
+				perror("sockopt tx stmin");
+				exit(1);
+			}
 		}
 
 		if (tt.fcopts.bs) {

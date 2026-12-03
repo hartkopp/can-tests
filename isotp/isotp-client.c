@@ -6,6 +6,7 @@
  *
  */
 
+#include <errno.h>
 #include <libgen.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,6 +35,7 @@ void print_usage(char *prg)
 	fprintf(stderr, "	  -l <lencase>\n");
 	fprintf(stderr, "	  -n (no FC mode FF)\n");
 	fprintf(stderr, "	  -m (no FC mode MF)\n");
+	fprintf(stderr, "	  -f (flow control test cases on CAN CC, -t selects the FC test case)\n");
 	fprintf(stderr, "	  -v (verbose)\n");
 	fprintf(stderr, "	  -w (wait for keypress)\n");
 	fprintf(stderr, "\n");
@@ -48,7 +50,7 @@ static void fill_tt_client(struct isotp_testcase *tt,
 	tt->addr.can_addr.tp.rx_id = 0x222; /* @@@ */
 
 	if (tcd->blocksize)
-		tt->fcopts.bs = tcd->blocksize & 0xF;
+		tt->fcopts.bs = tcd->blocksize;
 
 	/* rx padding value without padding checks (no effect) */
 	if (tcd->check_opt)
@@ -137,20 +139,22 @@ int main(int argc, char **argv)
 	__u8 no_fc = 0;
 	bool verbose = false;
 	bool wait = false;
+	bool fc = false;
+	unsigned int maxtc;
 	int t, d;
 
 	/* fill the buffer with the increasing pattern */
 	for (buflen = 0; buflen < BUFSIZE; buflen++)
 		refbuf[buflen] = ((buflen % 0xFF) + 1) & 0xFF;
 
-	while ((opt = getopt(argc, argv, "t:l:nmvw?")) != -1) {
+	while ((opt = getopt(argc, argv, "t:l:fnmvw?")) != -1) {
 		switch (opt) {
 		case 't':
 			testcase = atoi(optarg);
-			if (testcase >= MAXTCD) {
-				fprintf(stderr, "read: wrong test case %d\n", testcase);
-				return 1;
-			}
+			break;
+
+		case 'f':
+			fc = true;
 			break;
 
 		case 'l':
@@ -191,6 +195,17 @@ int main(int argc, char **argv)
 		exit(0);
 	}
 
+	maxtc = fc ? MAXFCTC : MAXTCD;
+	if (testcase >= (int)maxtc) {
+		fprintf(stderr, "read: wrong test case %d\n", testcase);
+		return 1;
+	}
+
+	if (fc && no_fc) {
+		fprintf(stderr, "no FC modes (-n/-m) can not be used with -f\n");
+		return 1;
+	}
+
 	addr.can_family = AF_CAN;
 	addr.can_ifindex = if_nametoindex(argv[optind]);
 	if (!addr.can_ifindex) {
@@ -215,12 +230,40 @@ int main(int argc, char **argv)
 		exit(1);
 	}
 
-	for (t = 0; t < MAXTCD; t++) {
+	for (t = 0; t < maxtc; t++) {
 
 		if (testcase >= 0)
 			t = testcase;
 
-		fill_tt_client(&tt, &tcd[t]);
+		if (fc) {
+			fill_tt_client(&tt, &tcd[FC_TESTCASE]);
+			tt.fcopts.bs = fctc[t].bs;
+			tt.fcopts.stmin = fctc[t].stmin;
+
+			if (fctc[t].reject) {
+				printf("FC testcase %02d (BS %3d STmin 0x%02X) reserved STmin ... ",
+				       t, tt.fcopts.bs, tt.fcopts.stmin);
+				s = socket(PF_CAN, SOCK_DGRAM, CAN_ISOTP);
+				if (s < 0) {
+					perror("isotp socket");
+					exit(1);
+				}
+				if (setsockopt(s, SOL_CAN_ISOTP, CAN_ISOTP_RECV_FC,
+					       &tt.fcopts, sizeof(tt.fcopts)) == 0 ||
+				    errno != EINVAL) {
+					fprintf(stderr, "reserved STmin not rejected with EINVAL\n");
+					exit(1);
+				}
+				close(s);
+				printf("ok (EINVAL)\n");
+				fflush(stdout);
+				if (testcase >= 0)
+					t = maxtc;
+				continue;
+			}
+		} else {
+			fill_tt_client(&tt, &tcd[t]);
+		}
 
 		if (no_fc)
 			tt.opts.flags |= CAN_ISOTP_LISTEN_MODE;
@@ -253,7 +296,15 @@ int main(int argc, char **argv)
 			if (lencase >= 0)
 				d = lencase;
 
-			if (verbose) {
+			if (fc && fctc[t].maxlen && datalen[d] > fctc[t].maxlen) {
+				printf("FC testcase %02d Lencase %02d datalength %04d > %d skipped\n",
+				       t, d, datalen[d], fctc[t].maxlen);
+				if (lencase >= 0)
+					d = MAXTESTLEN;
+				continue;
+			}
+
+			if (verbose && !fc) {
 				printf("---\nTestcase %02d Lencase %02d ", t, d);
 				printf("%s ", (tcd[t].check_opt)?"CHKOPT":"------");
 				printf("%s ", (tcd[t].check_len)?"CHKLEN":"------");
@@ -270,7 +321,15 @@ int main(int argc, char **argv)
 				printf("\n");
 			}
 
-			printf("Testcase %02d Lencase %02d (", t, d);
+			if (fc) {
+				printf("FC testcase %02d Lencase %02d (BS %3d STmin 0x%02X",
+				       t, d, tt.fcopts.bs, tt.fcopts.stmin);
+				if (fctc[t].force_tx_stmin)
+					printf(" FORCE_TXSTMIN %u ns", fctc[t].force_tx_stmin);
+				printf(" ");
+			} else {
+				printf("Testcase %02d Lencase %02d (", t, d);
+			}
 
 			s = socket(PF_CAN, SOCK_DGRAM, CAN_ISOTP);
 			if (s < 0) {
@@ -284,7 +343,7 @@ int main(int argc, char **argv)
 				exit(1);
 			}
 
-			if (tt.fcopts.bs) {
+			if (tt.fcopts.bs || fc) {
 				if (setsockopt(s, SOL_CAN_ISOTP, CAN_ISOTP_RECV_FC,
 					       &tt.fcopts, sizeof(struct can_isotp_fc_options)) < 0) {
 					perror("sockopt fcopts");
@@ -306,7 +365,7 @@ int main(int argc, char **argv)
 					exit(1);
 				}
 			}
-			print_tcd_type(&tcd[t]);
+			print_tcd_type(&tcd[fc ? FC_TESTCASE : t]);
 
 			addr.can_family = AF_CAN;
 			addr.can_addr.tp.tx_id = tt.addr.can_addr.tp.tx_id;
@@ -323,7 +382,14 @@ int main(int argc, char **argv)
 				exit(1);
 			}
 
-			cf.data[0] = t;
+			if (fc) {
+				cf.len = 6;
+				cf.data[0] = FC_TESTCASE;
+				cf.data[5] = t;
+			} else {
+				cf.len = 5;
+				cf.data[0] = t;
+			}
 			cf.data[1] = d | no_fc;
 			cf.data[2] = (datalen[d] >> 16) & 0xFFU;
 			cf.data[3] = (datalen[d] >> 8) & 0xFFU;
@@ -376,7 +442,7 @@ int main(int argc, char **argv)
 				d = MAXTESTLEN;
 		}
 		if (testcase >= 0)
-			t = MAXTCD;
+			t = maxtc;
 	}
 
 	return 0;

@@ -1348,3 +1348,57 @@ static inline void print_tcd_type(const struct isotp_testcase_description *t)
 #define CRTL_CAN_ID 0x777
 #define NO_FC_FF 0x80
 #define NO_FC_MF 0x40
+
+/*
+ * Flow control test cases (-f option of isotp-client)
+ *
+ * The PDUs are sent from isotp-server (sender) to isotp-client (receiver)
+ * with CAN CC N_PDUs (TX_DL 8), which create the most CFs for a given PDU
+ * length. The receiver sets bs/stmin with CAN_ISOTP_RECV_FC, the sender
+ * optionally forces its own STmin with CAN_ISOTP_FORCE_TXSTMIN.
+ *
+ * The control frame of a FC test case has a CAN_DL of 6 with the FC test
+ * case number in data[5]. data[0] is the CAN CC test case 0.
+ */
+
+struct isotp_fc_testcase {
+	__u8 bs;		/* block size of the receiver */
+	__u8 stmin;		/* STmin of the receiver */
+	__u32 force_tx_stmin;	/* forced STmin of the sender in ns (0: off) */
+	bool reject;		/* reserved STmin: CAN_ISOTP_RECV_FC => EINVAL */
+	unsigned int maxlen;	/* max. PDU length for long STmin (0: no limit) */
+};
+
+const struct isotp_fc_testcase fctc [] = {
+	/* block sizes */
+	{ .bs = 0, },
+	{ .bs = 1, },
+	{ .bs = 2, },
+	{ .bs = 7, },
+	{ .bs = 8, },
+	{ .bs = 15, },
+	{ .bs = 16, },
+	{ .bs = 255, },
+	/* STmin 100 .. 900 us */
+	{ .stmin = 0xF1, },
+	{ .stmin = 0xF5, },
+	{ .stmin = 0xF9, },
+	/* STmin in ms */
+	{ .stmin = 0x01, },
+	{ .stmin = 0x05, .maxlen = 1000, },
+	{ .stmin = 0x7F, .maxlen = 100, },
+	/* block size and STmin */
+	{ .bs = 2, .stmin = 0xF1, },
+	{ .bs = 8, .stmin = 0x01, },
+	/* forced STmin of the sender overrides the STmin of the receiver */
+	{ .bs = 8, .stmin = 0x00, .force_tx_stmin = 2000000, .maxlen = 1000, },
+	{ .stmin = 0x0A, .force_tx_stmin = 100000, },
+	/* reserved STmin values are rejected by CAN_ISOTP_RECV_FC */
+	{ .stmin = 0x80, .reject = true, },
+	{ .stmin = 0xF0, .reject = true, },
+	{ .stmin = 0xFA, .reject = true, },
+	{ .stmin = 0xFF, .reject = true, },
+};
+
+#define MAXFCTC (sizeof(fctc) / sizeof((fctc)[0]))
+#define FC_TESTCASE 0 /* CAN CC test case for the FC test cases */
