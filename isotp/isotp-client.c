@@ -291,6 +291,14 @@ int main(int argc, char **argv)
 		datalen[13] = 4096;
 		datalen[14] = 4097;
 
+		/* FC test cases: medium lengths for the length limited cases */
+		if (fc) {
+			datalen[10] = 50;
+			datalen[11] = 100;
+			datalen[12] = 500;
+			datalen[13] = 1000;
+		}
+
 		for (d = 0; d < MAXTESTLEN; d++) {
 
 			if (lencase >= 0)

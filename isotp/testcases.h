@@ -1359,6 +1359,9 @@ static inline void print_tcd_type(const struct isotp_testcase_description *t)
  *
  * The control frame of a FC test case has a CAN_DL of 6 with the FC test
  * case number in data[5]. data[0] is the CAN CC test case 0.
+ *
+ * The length cases 10 .. 13 are 50, 100, 500 and 1000 byte in the FC test
+ * cases, so that the length limited test cases (maxlen) send several CFs.
  */
 
 struct isotp_fc_testcase {
