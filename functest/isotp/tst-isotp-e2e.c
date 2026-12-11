@@ -315,7 +315,6 @@ static const struct ft_test tests[] = {
 	P2P("XL9-8", PLAIN),
 	P2P("XL9-12", PLAIN),
 	P2P("XL9-64", PLAIN), P2P("XL9-64", AE),
-	P2P("XL9FD-12", PAD), P2P("XL9FD-64", AEPAD),
 	P2P("XL9-65", AE),
 	P2P("XL9-255", PLAIN),
 	P2P("XL9-2048", PLAIN), P2P("XL9-2048", AE),

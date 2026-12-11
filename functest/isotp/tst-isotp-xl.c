@@ -407,34 +407,6 @@ static void xl_sf_native(struct ft_ctx *ctx, const void *param)
 	xlenv_close();
 }
 
-static void xl_sf_pad(struct ft_ctx *ctx, const void *param)
-{
-	struct ft_isotp_cfg c;
-
-	/* enabled rx padding checks follow the CAN CC/FD rules */
-	cfg_xl(&c, "XL9-2048");
-	c.opts.flags |= CAN_ISOTP_RX_PADDING | CAN_ISOTP_CHK_PAD_LEN |
-			CAN_ISOTP_CHK_PAD_DATA;
-	c.opts.rxpad_content = 0xCC;
-	if (!xlenv_open(ctx, &c))
-		return;
-
-	xl_sf(ctx, 12, 0x08, 10, 2, 10, 1);	/* XL SF, CAN FD DLC length */
-	xl_sf(ctx, 64, 0x08, 7, 2, 7, 1);	/* 0xCC behind the SF data */
-	xl_sf(ctx, 11, 0x08, 9, 2, 9, -EBADMSG); /* no CAN FD DLC length */
-	xl_sf(ctx, 100, 0x08, 98, 2, 98, -EBADMSG); /* > 64 */
-	xl_sf(ctx, 12, 0x00, 10, 2, 10, 0);	/* FD style escape */
-	xl_sf(ctx, 11, 0x00, 9, 2, 9, 0);
-	xl_sf(ctx, 12, 0x05, 0, 1, 5, 0);	/* 4 bit SF_DL */
-
-	/* CAN_DL <= 8: CAN CC padding rules */
-	xl_sf(ctx, 8, 0x03, 0, 1, 3, 1);
-	xl_sf(ctx, 4, 0x03, 0, 1, 3, -EBADMSG);
-
-	ft_peer_expect_none(ctx, &env.p, 10);
-	xlenv_close();
-}
-
 /* send a PDU with ll_dl where the last CF has the length lastlen (more bytes
  * than the missing PDU data) - only the presence of the data is checked
  */
@@ -651,49 +623,6 @@ static void xl_sdt7_sf_pci(struct ft_ctx *ctx, const void *param)
 	xlenv_close();
 }
 
-/* CAN FD N_PDUs in CAN XL frames with SDT 9 (LL mtu 72) */
-static void xl_sdt9_fd_rx(struct ft_ctx *ctx, const void *param)
-{
-	static uint8_t pdu[300];
-	struct ft_isotp_cfg c;
-	struct ft_frame *fr;
-	struct ft_enc e;
-
-	cfg_xl(&c, "XL9FD-64");
-	if (!xlenv_open(ctx, &c))
-		return;
-
-	/* SF with CAN_DL > 8: only the CAN FD escape and CAN FD lengths */
-	FT_CHECK(ctx, xl_sf_received(ctx, 12, 0x00, 10, 10),
-		 "SF CAN_DL 12 N_PCI 0x00 not received");
-	FT_CHECK(ctx, !xl_sf_received(ctx, 12, 0x08, 10, 10),
-		 "SF CAN_DL 12 N_PCI 0x08 (XL SF) accepted");
-	FT_CHECK(ctx, !xl_sf_received(ctx, 13, 0x00, 11, 11),
-		 "SF CAN_DL 13 (no CAN FD length) accepted");
-	FT_CHECK(ctx, !xl_sf_received(ctx, 100, 0x00, 98, 98),
-		 "SF CAN_DL 100 (> 64) accepted");
-
-	/* FF with a CAN_DL that is no CAN FD length is ignored */
-	ft_pattern(pdu, sizeof(pdu), 9);
-	e = env.pe;
-	e.ll_dl = 100;
-	e.fd = false;
-	ft_enc_pdu(&e, &env.hrx, pdu, sizeof(pdu), &fr);
-	ft_peer_tx(ctx, &env.p, &fr[0]);
-	ft_peer_expect_none(ctx, &env.p, 50);
-	free(fr);
-
-	/* CAN FD N_PDUs with sender LL_DL 64 and 12 */
-	ft_rx_pdu(ctx, env.s, &c, &env.p, &env.pe, pdu, 30);
-	ft_rx_pdu(ctx, env.s, &c, &env.p, &env.pe, pdu, 300);
-	e = env.pe;
-	e.ll_dl = 12;
-	ft_rx_pdu(ctx, env.s, &c, &env.p, &e, pdu, 300);
-
-	ft_dut_expect_noerr(ctx, env.s);
-	xlenv_close();
-}
-
 /* ------------------------------------------------------------------------
  * socket option handling
  * ------------------------------------------------------------------------
@@ -886,12 +815,8 @@ static const struct ft_test tests[] = {
 	  "protocolrx.c:isotp_check_frame_head() CAN_CIA_SDT6_RTR, CAN_CIA_SDT_ZDLC",
 	  "DEVIATION (if observed): tunneled RTR/ZDLC frames are processed (fixed by xl-isotp split_v2 patch 35)."),
 	T("XL-SF-001", "CAN XL SF format", 0, xl_sf_native, NULL,
-	  "CAN XL N_PDUs (SDT 9, no CAN FD LL) use the 4 bit SF_DL for CAN_DL <= 8. For CAN_DL > 8 the N_PCI is 0x08 | SF_DL bits 10..8 followed by SF_DL bits 7..0 (SF_DL 1..CAN_DL-2). Like for CAN CC/FD only the presence of the SF data is checked, not the exact CAN_DL. The CAN FD escape (0x00) and 4 bit SF_DL are ignored for CAN_DL > 8.",
+	  "CAN XL N_PDUs (SDT 9) use the 4 bit SF_DL for CAN_DL <= 8. For CAN_DL > 8 the N_PCI is 0x08 | SF_DL bits 10..8 followed by SF_DL bits 7..0 (SF_DL 1..CAN_DL-2). Like for CAN CC/FD only the presence of the SF data is checked, not the exact CAN_DL. The CAN FD escape (0x00) and 4 bit SF_DL are ignored for CAN_DL > 8.",
 	  "protocolrx.c:isotp_rcv() N_PCI_XL_SF, isotp_rcv_sf()", NULL),
-	T("XL-SF-002", "CAN XL N_PDUs with padding checks", 0, xl_sf_pad,
-	  NULL,
-	  "Enabled rx padding checks (RX_PADDING/CHK_PAD_*) keep their CAN CC/FD semantics also for CAN XL N_PDUs (LL mtu 16): with RX_PADDING|CHK_PAD_LEN a SF with CAN_DL > 8 must have a CAN FD DLC length (else EBADMSG) and CHK_PAD_DATA checks the bytes behind the data. A SF with CAN_DL > 8 always needs the XL SF PCI flag (the CAN FD escape 0x00 is ignored).",
-	  "protocolrx.c:isotp_rcv() N_PCI_XL_SF, chk_pad_fail()", NULL),
 	T("XL-CF-001", "CAN XL last CF length", 0, xl_cf_len, NULL,
 	  "Like for CAN CC/FD only the presence of the PDU data is checked: a last CF of a CAN XL N_PDU (RX_DL > 8) with more bytes than the missing PDU data (also with CAN_DL <= 8) completes the PDU.",
 	  "protocolrx.c:isotp_rcv_cf()", NULL),
@@ -909,9 +834,6 @@ static const struct ft_test tests[] = {
 	T("XL-SDT7-003", "SDT 7 SF with N_PCI 0x08", 0, xl_sdt7_sf_pci, NULL,
 	  "A CAN FD tunnel (SDT 7) SF with CAN_DL 12 and N_PCI 0x08 0x0A is ignored, CAN FD only defines N_PCI 0x00 for the SF_DL escape.",
 	  "protocolrx.c:isotp_rcv() fd_pdu()", NULL),
-	T("XL-SDT9-001", "CAN FD N_PDUs in SDT 9", 0, xl_sdt9_fd_rx, NULL,
-	  "A SDT 9 socket with LL mtu 72 handles CAN FD N_PDUs: SF with CAN_DL > 8 need the CAN FD escape (0x00) and a CAN FD length <= 64, FF with other lengths are ignored, PDUs with any CAN FD sender LL_DL are received.",
-	  "protocolrx.c:isotp_check_frame_head() fd_pdu(), isotp_rcv()", NULL),
 	T("XL-OPT-001", "LL_OPTS after XL_OPTS", 0, xl_opt_order, NULL,
 	  "The effective TX_DL is set at bind() time independent of the order of the socket options: in XL mode the tx_dl from CAN_ISOTP_XL_OPTS (as returned by getsockopt()), else the tx_dl from CAN_ISOTP_LL_OPTS.",
 	  "isotp.c:isotp_bind() so->tx.ll_dl", NULL),

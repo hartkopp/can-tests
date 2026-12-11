@@ -528,15 +528,9 @@ static const struct fc_pad_case fc_pad_cases[] = {
 	{ "FD64", CAN_ISOTP_RX_PADDING | CAN_ISOTP_CHK_PAD_LEN, 0xCC, 9, 0xCC, -1, false },
 	{ "FD64", CAN_ISOTP_RX_PADDING | CAN_ISOTP_CHK_PAD_LEN, 0xCC, 13, 0xCC, -1, false },
 	{ "FD64", CAN_ISOTP_RX_PADDING | CAN_ISOTP_CHK_PAD_DATA, 0xAA, 64, 0xAA, 0x00, false },
-	/* CAN XL */
-	{ "XL9-2048", CAN_ISOTP_CHK_PAD_LEN, 0xCC, 3, 0xCC, -1, true },
-	{ "XL9-2048", CAN_ISOTP_CHK_PAD_LEN, 0xCC, 4, 0xCC, -1, false },
-	{ "XL9-2048", CAN_ISOTP_RX_PADDING | CAN_ISOTP_CHK_PAD_LEN, 0xCC, 8, 0xCC, -1, true },
-	{ "XL9-2048", CAN_ISOTP_RX_PADDING | CAN_ISOTP_CHK_PAD_LEN, 0xCC, 3, 0xCC, -1, false },
-	/* FC with CAN_DL > 8: enabled checks follow the CAN FD rules */
-	{ "XL9-2048", CAN_ISOTP_RX_PADDING | CAN_ISOTP_CHK_PAD_LEN, 0xCC, 100, 0xCC, -1, false },
-	{ "XL9-2048", CAN_ISOTP_RX_PADDING | CAN_ISOTP_CHK_PAD_LEN, 0xCC, 12, 0xCC, -1, true },
+	/* CAN XL N_PDUs (SDT 9): no padding checks, any CAN_DL */
 	{ "XL9-2048", 0, 0xCC, 9, 0xCC, -1, true },
+	{ "XL9-2048", 0, 0xCC, 100, 0xCC, -1, true },
 };
 
 static void tx_fc_pad(struct ft_ctx *ctx, const void *param)
@@ -1222,7 +1216,7 @@ static const struct ft_test tests[] = {
 	SEG4("FD48"),
 	SEG4("FD64"),
 	SEG4("FD64BRS"),
-	SEG4("XL9-8"),
+	SEG2("XL9-8"),
 	SEG2("XL9-9"),
 	SEG2("XL9-12"),
 	SEG2("XL9-64"),
@@ -1235,8 +1229,6 @@ static const struct ft_test tests[] = {
 	SEG2("XL9-100-RRS"),
 	SEG2("XL9-512-IF512"),
 	SEG2("XL9-256-IF256"),
-	SEG4("XL9FD-12"),
-	SEG4("XL9FD-64"),
 	SEG4("XL6-8"),
 	SEG4("XL7-8"),
 	SEG4("XL7-12"),
@@ -1286,7 +1278,7 @@ static const struct ft_test tests[] = {
 	  "protocolrx.c:isotp_rcv() N_PCI length check, isotp_rcv_fc()",
 	  "DEVIATION (if observed): a FC without N_PCI is processed with data beyond CAN_DL (EBADMSG), fixed by xl-isotp split_v2 patch 17."),
 	T("TX-FC-011", "FC padding checks", 0, tx_fc_pad, NULL,
-	  "With CAN_ISOTP_CHK_PAD_LEN (without RX_PADDING) a FC must have the optimized length 3 (+ae). With RX_PADDING|CHK_PAD_LEN the FC length must be a valid CAN FD DLC length >= 8. With RX_PADDING|CHK_PAD_DATA all bytes behind the FC content must be rxpad_content. CHK_PAD_DATA without RX_PADDING is ignored. The checks also apply to FCs of CAN XL N_PDUs (e.g. RX_PADDING|CHK_PAD_LEN rejects CAN_DL 100), without checks any CAN_DL is accepted. Failing FCs abort the transfer with EBADMSG.",
+	  "With CAN_ISOTP_CHK_PAD_LEN (without RX_PADDING) a FC must have the optimized length 3 (+ae). With RX_PADDING|CHK_PAD_LEN the FC length must be a valid CAN FD DLC length >= 8. With RX_PADDING|CHK_PAD_DATA all bytes behind the FC content must be rxpad_content. CHK_PAD_DATA without RX_PADDING is ignored. FCs of CAN XL N_PDUs (SDT 9, no padding checks) are accepted with any CAN_DL. Failing FCs abort the transfer with EBADMSG.",
 	  "protocolrx.c:isotp_rcv_fc(), chk_pad_fail(), chk_optimized_fail()", NULL),
 	T("TX-FC-012", "FC in idle state", 0, tx_fc_idle, NULL,
 	  "FC frames received without an active transfer are ignored silently.",

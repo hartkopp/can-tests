@@ -18,7 +18,7 @@ paths that are not reachable with virtual CAN interfaces.
 | | CAN_DL > 8 (next DLC length) | TX-FC-011 (FD), RX-SF-011 (FD) |
 | `chk_pad_fail()` | CHK_PAD_LEN without RX_PADDING | TX-FC-011, RX-SF-011, RX-CF-008 |
 | | CHK_PAD_DATA without RX_PADDING (ignored) | API-OPT-013, TX-FC-011, RX-SF-011, RX-CF-008 |
-| | RX_PADDING + CHK_PAD_LEN length fail | TX-FC-011, RX-SF-011, RX-CF-008, XL-SF-002 |
+| | RX_PADDING + CHK_PAD_LEN length fail | TX-FC-011, RX-SF-011, RX-CF-008 |
 | | RX_PADDING + CHK_PAD_DATA content fail | TX-FC-011, RX-SF-011, RX-CF-008 |
 | `isotp_rcv_fc()` | not waiting for FC (idle / sending CFs) | TX-FC-012, TX-FC-013 |
 | | state changed during hrtimer_cancel() | *n/c* (race) |
@@ -36,9 +36,8 @@ paths that are not reachable with virtual CAN interfaces.
 | | reserved flow status => EBADMSG | TX-FC-009, TX-WTD-003 |
 | `isotp_rcv_sf()` | SF_DL 0 / SF_DL > CAN_DL - PCI | RX-SF-002, RX-SF-009, XL-SF-001 |
 | | unsigned underflow (CAN_DL < AE + PCI) | RX-SF-003, RX-SF-004, RX-SF-005 (DEVIATION) |
-| | padding check fail => EBADMSG | RX-SF-011, XL-SF-002 |
-| | CAN XL N_PDUs: enabled padding checks with CC/FD rules | XL-SF-002, TX-FC-011 |
-| | CAN XL N_PDUs: data presence only (no exact SF / last CF / FC length) | XL-SF-001, XL-SF-002, XL-CF-001, TX-FC-011 |
+| | padding check fail => EBADMSG | RX-SF-011 |
+| | CAN XL N_PDUs: data presence only (no exact SF / last CF / FC length) | XL-SF-001, XL-CF-001, TX-FC-011 |
 | | valid SF terminates an ongoing reception | RX-SF-012, RX-SF-014 |
 | | invalid SF: no PDU, no FC (ongoing reception not checked) | RX-SF-013 |
 | | alloc_skb() failure | *n/c* |
@@ -81,8 +80,8 @@ paths that are not reachable with virtual CAN interfaces.
 | | HALF_DUPLEX: non-FC during tx | TX-HD-002, TX-HD-004, E2E-HD-001 |
 | | HALF_DUPLEX: FC during rx | TX-HD-004 |
 | | SF CAN_DL <= 8 | RX-SF-001, RX-SF-002 |
-| | SF CAN XL N_PDU: N_PCI bit 3 | XL-SF-001, XL-SF-002, TX-SEG-XL9-* (rx: RX-SEG-XL9-*) |
-| | SF CAN FD N_PDU in CAN XL: escape only | XL-SDT7-003, XL-SDT9-001 |
+| | SF CAN XL N_PDU: N_PCI bit 3 | XL-SF-001, TX-SEG-XL9-* (rx: RX-SEG-XL9-*) |
+| | SF CAN FD N_PDU in CAN XL: escape only | XL-SDT7-003 |
 | | SF CAN FD escape | RX-SF-008, RX-SF-009, RX-SF-010 |
 | | MF without LISTEN_MODE ignored | RX-MF-001, E2E-MC-MF-* |
 | | MF with LISTEN_MODE | RX-MF-002, E2E-MC-MF-* |
@@ -167,11 +166,11 @@ paths that are not reachable with virtual CAN interfaces.
 | `isotp_bind_xl()` | 29 bit AF translation | XL-HDR-001, XL-HDR-002, XL-HDR-005 |
 | | SDT 7 without CAN FD LL | API-BIND-008 |
 | | SDT 7 BRS in AF | XL-HDR-001, TX-SEG-XL7-64BRS-* |
-| | CAN FD N_PDUs in SDT 9 (LL mtu 72) | XL-SDT9-001, TX-SEG-XL9FD-*, RX-SEG-XL9FD-*, E2E-XL9FD-* |
+| | SDT 9 with LL mtu 72 or padding flags | API-BIND-007 |
 | | SDT 6 without CAN CC LL / TX_DL != 8 | API-BIND-008 |
 | `isotp_bind()` | address length / family | API-BIND-001 |
 | | invalid tx_id / rx_id | API-BIND-002, API-BIND-003 |
-| | padding and TX_DL (no padding for CAN XL N_PDUs) | API-BIND-007 |
+| | CAN FD TX_DL (SDT 7) | API-BIND-007 |
 | | effective TX_DL (XL_OPTS / LL_OPTS) at bind() | XL-OPT-001 |
 | | XL interface MTU (CANXL_HDR_SIZE + TX_DL, CANXL_MIN_MTU) | XL-MTU-001, API-BIND-010 |
 | | XL with 29 bit CAN IDs | API-BIND-008 |

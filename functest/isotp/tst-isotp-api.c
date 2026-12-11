@@ -1233,21 +1233,25 @@ static void api_bind_lldl(struct ft_ctx *ctx, const void *param)
 		uint8_t mtu;
 		int ret;
 	} tc[] = {
-		/* LL mtu 16: TX_PADDING only for CAN CC N_PDUs (TX_DL 8) */
-		{ "XL9-64", CAN_ISOTP_TX_PADDING, 8, CAN_MTU, 0 },
-		{ "XL9-64", CAN_ISOTP_TX_PADDING, 64, CAN_MTU, -EINVAL },
-		{ "XL9-64", CAN_ISOTP_TX_PADDING, 12, CAN_MTU, -EINVAL },
-		{ "XL9-64", CAN_ISOTP_TX_PADDING, 100, CAN_MTU, -EINVAL },
-		{ "XL9-64", CAN_ISOTP_TX_PADDING, 9, CAN_MTU, -EINVAL },
-		{ "XL9-64", CAN_ISOTP_TX_PADDING, 2048, CAN_MTU, -EINVAL },
+		/* SDT 9: CAN XL N_PDUs (LL mtu 16) without padding */
+		{ "XL9-64", 0, 8, CAN_MTU, 0 },
 		{ "XL9-64", 0, 100, CAN_MTU, 0 },
-		/* CAN FD N_PDU (LL mtu 72) inside CAN XL SDT 9 */
-		{ "XL9-64", 0, 64, CANFD_MTU, 0 },
-		{ "XL9-64", CAN_ISOTP_TX_PADDING, 64, CANFD_MTU, 0 },
-		{ "XL9-64", CAN_ISOTP_TX_PADDING, 12, CANFD_MTU, 0 },
-		{ "XL9-64", 0, 100, CANFD_MTU, -EINVAL },
-		{ "XL9-64", 0, 13, CANFD_MTU, -EINVAL },
-		{ "XL9-64", 0, 2048, CANFD_MTU, -EINVAL },
+		{ "XL9-64", CAN_ISOTP_TX_PADDING, 8, CAN_MTU, -EINVAL },
+		{ "XL9-64", CAN_ISOTP_TX_PADDING, 64, CAN_MTU, -EINVAL },
+		{ "XL9-64", CAN_ISOTP_RX_PADDING, 8, CAN_MTU, -EINVAL },
+		{ "XL9-64", CAN_ISOTP_CHK_PAD_LEN, 8, CAN_MTU, -EINVAL },
+		{ "XL9-64", CAN_ISOTP_CHK_PAD_DATA, 8, CAN_MTU, -EINVAL },
+		/* SDT 9: no CAN FD N_PDUs (LL mtu 72) */
+		{ "XL9-64", 0, 64, CANFD_MTU, -EINVAL },
+		{ "XL9-64", CAN_ISOTP_TX_PADDING, 12, CANFD_MTU, -EINVAL },
+		/* SDT 7: CAN FD N_PDUs need a CAN FD DLC length as TX_DL */
+		{ "XL7-64", 0, 64, CANFD_MTU, 0 },
+		{ "XL7-64", CAN_ISOTP_TX_PADDING, 12, CANFD_MTU, 0 },
+		{ "XL7-64", 0, 100, CANFD_MTU, -EINVAL },
+		{ "XL7-64", 0, 13, CANFD_MTU, -EINVAL },
+		{ "XL7-64", 0, 2048, CANFD_MTU, -EINVAL },
+		/* SDT 6: CAN CC N_PDUs with optional padding */
+		{ "XL6-8", CAN_ISOTP_TX_PADDING, 8, CAN_MTU, 0 },
 	};
 	struct ft_isotp_cfg c;
 	unsigned int i;
@@ -2071,8 +2075,8 @@ static const struct ft_test tests[] = {
 	  "The interface MTU must be >= the LL mtu: a CAN FD socket on a CAN CC interface fails with EINVAL, a CAN CC socket on a CAN FD interface and a CAN FD socket on a CAN XL interface are accepted.",
 	  "isotp.c:isotp_bind() dev->mtu < so->ll.mtu", NULL),
 	T("API-BIND-007", "bind(): padding and LL_DL", 0, api_bind_lldl,
-	  "Padding is only defined for CAN CC/FD N_PDUs: with LL mtu 72 (CAN FD N_PDU) the effective TX_DL (also from CAN_ISOTP_XL_OPTS) must be a CAN FD DLC length; with LL mtu 16 CAN_ISOTP_TX_PADDING requires a TX_DL of 8 (CAN CC N_PDU), a CAN XL N_PDU (TX_DL > 8) is not padded (else EINVAL at bind()).",
-	  "isotp.c:isotp_bind() fd_pdu()", NULL),
+	  "The SDT defines the N_PDU type: SDT 9 is reserved for CAN XL N_PDUs without padding, LL mtu 72 and the padding flags (TX_PADDING, RX_PADDING, CHK_PAD_LEN, CHK_PAD_DATA) are rejected (EINVAL at bind()). With SDT 7 (CAN FD N_PDU, LL mtu 72) the effective TX_DL from CAN_ISOTP_XL_OPTS must be a CAN FD DLC length. SDT 6 (CAN CC N_PDU) allows TX_PADDING.",
+	  "isotp.c:isotp_bind() fd_pdu(), isotp_bind_xl()", NULL),
 	T("API-BIND-008", "bind(): CAN XL settings", 0, api_bind_xl,
 	  "In XL mode tx_id/rx_id must be 11 bit IDs (XL priority), SDT 7 requires LL mtu 72, SDT 6 requires LL mtu 16 and a TX_DL of 8 (else EINVAL). These checks come before the interface lookup.",
 	  "isotp.c:isotp_bind(), isotp_bind_xl()", NULL),

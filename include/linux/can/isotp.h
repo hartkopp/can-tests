@@ -159,7 +159,7 @@ struct can_isotp_xl_options {
 /* CAN CiA 611-1 Service Data Unit Types for ISO 15765-2 or CC/FD tunneling */
 #define CAN_CIA_CC_TUNNEL_SDT	0x06	/* tunneling of CC frames in XL */
 #define CAN_CIA_FD_TUNNEL_SDT	0x07	/* tunneling of FD frames in XL */
-#define CAN_CIA_ISO15765_2_SDT	0x09	/* native ISO 15765-2 N_PDU SDT */
+#define CAN_CIA_ISO15765_2_SDT	0x09	/* ISO 15765-2 CAN XL N_PDU SDT */
 
 /* flags for isotp behaviour */
 
