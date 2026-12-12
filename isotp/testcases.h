@@ -36,11 +36,9 @@ struct isotp_testcase_description {
 /*
  * Supported combinations of mtu (N_PDU type) and sdt (CAN XL encapsulation):
  *
- * CAN_MTU   : sdt 0 (CAN CC), CAN_CIA_CC_TUNNEL_SDT (6) or
- *             CAN_CIA_ISO15765_2_SDT (9) with tx_dl 8
- * CANFD_MTU : sdt 0 (CAN FD), CAN_CIA_FD_TUNNEL_SDT (7) or
- *             CAN_CIA_ISO15765_2_SDT (9) with a CAN FD tx_dl
- * CANXL_MTU : CAN_CIA_ISO15765_2_SDT (9) with tx_dl > 8
+ * CAN_MTU   : sdt 0 (CAN CC) or CAN_CIA_CC_TUNNEL_SDT (6) with tx_dl 8
+ * CANFD_MTU : sdt 0 (CAN FD) or CAN_CIA_FD_TUNNEL_SDT (7) with a CAN FD tx_dl
+ * CANXL_MTU : CAN_CIA_ISO15765_2_SDT (9) with tx_dl >= 8 (no padding)
  *
  * New test cases are appended to keep the existing test case numbers.
  */
@@ -550,8 +548,8 @@ const struct isotp_testcase_description tcd [] = {
 		.extaddr = true,
 		.brs = true,
 	},
-	{ /* CC 8 in SDT 9 */
-		.mtu = CAN_MTU,
+	{ /* XL 8 */
+		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 8,
 		.check_opt = false,
@@ -562,10 +560,10 @@ const struct isotp_testcase_description tcd [] = {
 		.vcid = false,
 	},
 	{
-		.mtu = CAN_MTU,
+		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 8,
-		.check_opt = true,
+		.check_opt = false,
 		.check_pad = false,
 		.extaddr = false,
 		.sec = true,
@@ -573,19 +571,19 @@ const struct isotp_testcase_description tcd [] = {
 		.vcid = false,
 	},
 	{
-		.mtu = CAN_MTU,
+		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 8,
 		.blocksize = 9,
-		.check_opt = true,
-		.check_pad = true,
+		.check_opt = false,
+		.check_pad = false,
 		.extaddr = false,
 		.sec = false,
 		.rrs = true,
 		.vcid = false,
 	},
 	{
-		.mtu = CAN_MTU,
+		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 8,
 		.check_opt = false,
@@ -596,10 +594,10 @@ const struct isotp_testcase_description tcd [] = {
 		.vcid = false,
 	},
 	{
-		.mtu = CAN_MTU,
+		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 8,
-		.check_opt = true,
+		.check_opt = false,
 		.check_pad = false,
 		.extaddr = true,
 		.sec = false,
@@ -607,11 +605,11 @@ const struct isotp_testcase_description tcd [] = {
 		.vcid = true,
 	},
 	{
-		.mtu = CAN_MTU,
+		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 8,
-		.check_opt = true,
-		.check_pad = true,
+		.check_opt = false,
+		.check_pad = false,
 		.extaddr = true,
 		.sec = true,
 		.rrs = false,
@@ -689,7 +687,7 @@ const struct isotp_testcase_description tcd [] = {
 		.rrs = true,
 		.vcid = true,
 	},
-	{ /* XL 20 pad */
+	{ /* XL 20 */
 		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 20,
@@ -704,7 +702,7 @@ const struct isotp_testcase_description tcd [] = {
 		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 20,
-		.check_opt = true,
+		.check_opt = false,
 		.check_pad = false,
 		.extaddr = true,
 		.sec = false,
@@ -726,7 +724,7 @@ const struct isotp_testcase_description tcd [] = {
 		.mtu = CANXL_MTU,
 		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 20,
-		.check_opt = true,
+		.check_opt = false,
 		.check_pad = false,
 		.extaddr = true,
 		.sec = true,
@@ -917,212 +915,6 @@ const struct isotp_testcase_description tcd [] = {
 		.rrs = true,
 		.vcid = true,
 	},
-	{ /* FD 8 in SDT 9 */
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_opt = false,
-		.check_pad = false,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_opt = true,
-		.check_pad = false,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_opt = true,
-		.check_pad = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_opt = false,
-		.check_pad = false,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_opt = true,
-		.check_pad = false,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_opt = true,
-		.check_pad = true,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{ /* FD 12 in SDT 9 */
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 12,
-		.blocksize = 9,
-		.check_opt = false,
-		.check_pad = false,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 12,
-		.check_opt = true,
-		.check_pad = false,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 12,
-		.check_opt = true,
-		.check_pad = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 12,
-		.check_opt = false,
-		.check_pad = false,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 12,
-		.check_opt = true,
-		.check_pad = false,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 12,
-		.check_opt = true,
-		.check_pad = true,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{ /* FD 16 in SDT 9 */
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 16,
-		.check_opt = false,
-		.check_pad = false,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 16,
-		.check_opt = true,
-		.check_pad = false,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 16,
-		.check_opt = true,
-		.check_pad = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 16,
-		.check_opt = false,
-		.check_pad = false,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 16,
-		.check_opt = true,
-		.check_pad = false,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 16,
-		.check_opt = true,
-		.check_pad = true,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{ /* FD 64 in SDT 9 */
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 64,
-		.check_opt = false,
-		.check_pad = false,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 64,
-		.check_opt = true,
-		.check_pad = false,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 64,
-		.check_opt = true,
-		.check_pad = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 64,
-		.blocksize = 9,
-		.check_opt = false,
-		.check_pad = false,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 64,
-		.check_opt = true,
-		.check_pad = false,
-		.extaddr = true,
-		.vcid = true,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 64,
-		.check_opt = true,
-		.check_pad = true,
-		.extaddr = true,
-		.vcid = true,
-	},
 	{ /* CC 8 optimized length */
 		.mtu = CAN_MTU,
 		.tx_dl = 8,
@@ -1145,20 +937,6 @@ const struct isotp_testcase_description tcd [] = {
 	{
 		.mtu = CAN_MTU,
 		.sdt = CAN_CIA_CC_TUNNEL_SDT,
-		.tx_dl = 8,
-		.check_len = true,
-		.extaddr = true,
-	},
-	{ /* CC 8 in SDT 9 optimized length */
-		.mtu = CAN_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_len = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CAN_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
 		.tx_dl = 8,
 		.check_len = true,
 		.extaddr = true,
@@ -1267,67 +1045,11 @@ const struct isotp_testcase_description tcd [] = {
 		.check_len = true,
 		.extaddr = true,
 	},
-	{ /* FD 8 in SDT 9 optimized length */
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_len = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 8,
-		.check_len = true,
-		.extaddr = true,
-	},
-	{ /* FD 12 in SDT 9 optimized length */
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 12,
-		.check_len = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 12,
-		.check_len = true,
-		.extaddr = true,
-	},
-	{ /* FD 16 in SDT 9 optimized length */
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 16,
-		.check_len = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 16,
-		.check_len = true,
-		.extaddr = true,
-	},
-	{ /* FD 64 in SDT 9 optimized length */
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 64,
-		.check_len = true,
-		.extaddr = false,
-	},
-	{
-		.mtu = CANFD_MTU,
-		.sdt = CAN_CIA_ISO15765_2_SDT,
-		.tx_dl = 64,
-		.check_len = true,
-		.extaddr = true,
-	},
 };
 
 #define MAXTCD (sizeof(tcd) / sizeof((tcd)[0]))
 
-/* print the CAN XL SDT (if any) and the N_PDU type, e.g. 'CC' or '9FD' */
+/* print the CAN XL SDT ('n' for native) and the N_PDU type, e.g. 'nCC' or '9XL' */
 static inline void print_tcd_type(const struct isotp_testcase_description *t)
 {
 	const char *npdu = "CC";
@@ -1339,6 +1061,8 @@ static inline void print_tcd_type(const struct isotp_testcase_description *t)
 
 	if (t->sdt)
 		printf("%X", t->sdt);
+	else
+		printf("n"); /* native CAN CC/FD */
 
 	printf("%s", npdu);
 }

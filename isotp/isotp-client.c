@@ -95,7 +95,7 @@ static void fill_tt_client(struct isotp_testcase *tt,
 			tt->llopts.tx_flags |= CANFD_BRS;
 	}
 
-	/* CAN XL encapsulation (SDT 6/7: CC/FD tunneling, SDT 9: CC/FD/XL) */
+	/* CAN XL encapsulation (SDT 6/7: CC/FD tunneling, SDT 9: XL) */
 	if (tcd->sdt) {
 		tt->xlopts.tx_dl = tcd->tx_dl;
 		tt->xlopts.sdt_mode = tcd->sdt;
